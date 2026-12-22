@@ -1,0 +1,58 @@
+experiment_name: "local_3b_rerank_v1"
+output_dir: "outputs/local_3b_rerank_v1"
+
+data:
+  hf_usp_repo: "wangkevin02/LMSYS-USP"
+  hf_proutt_repo: "jqwang/LMSYS_ProUtt_10K"
+  min_prefix_rounds: 2
+  max_prefix_rounds: 8
+  min_target_chars: 15
+  max_target_chars: 1200
+  max_history_chars: 8000
+  pilot_test_size: 360
+  dev_size: 200
+  train_pool_size: 2000
+  seed: 42
+
+budget:
+  max_total_words: 90
+  max_dim_words: 30
+
+candidate_generator:
+  backend: "api"
+  model_name: ""
+  temperature: 0.2
+  max_tokens: 1400
+
+profile_extractor:
+  backend: "hf_local"
+  model_name: "Qwen/Qwen2.5-3B-Instruct"
+  lora_path: "checkpoints/profile_extractor_qwen25_3b/final_adapter"
+  temperature: 0.0
+  max_tokens: 450
+  load_in_4bit: true
+
+summarizer:
+  backend: "api"
+  model_name: ""
+  temperature: 0.0
+  max_tokens: 300
+
+reranker:
+  backend: "hf_local"
+  model_name: "Qwen/Qwen2.5-3B-Instruct"
+  lora_path: null
+  temperature: 0.0
+  max_tokens: 110
+  load_in_4bit: true
+
+judge:
+  backend: "api"
+  model_name: ""
+  temperature: 0.0
+  max_tokens: 600
+
+rerank_settings:
+  debias_mode: "seeded_shuffle"
+  run_all_ablations: false
+  concurrency: 8

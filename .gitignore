@@ -37,3 +37,7 @@ checkpoints/
 *.html
 *.jsonl
 !snapshots/*.jsonl
+.ruff_cache/
+*.bundle
+ratings*.json
+organizer-only.json

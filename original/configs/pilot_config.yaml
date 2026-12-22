@@ -1,0 +1,54 @@
+experiment_name: "pilot_v1"
+output_dir: "outputs/pilot_v1"
+
+data:
+  hf_usp_repo: "wangkevin02/LMSYS-USP"
+  hf_proutt_repo: "jqwang/LMSYS_ProUtt_10K"
+  min_prefix_rounds: 2          # Prefix history H has >= 2 full (user, assistant) rounds before target u_{t+1}
+  max_prefix_rounds: 8
+  min_target_chars: 15          # Filter out trivial 1-word "ok/thanks" endings
+  max_target_chars: 1200
+  max_history_chars: 8000
+  pilot_test_size: 360          # Stratified across short (t=2), medium (t=3-4), and long (t>=5) histories
+  dev_size: 200
+  train_pool_size: 2000         # Clean non-overlapping pool reserved for LoRA Profile Extractor distillation
+  seed: 42
+
+budget:
+  max_total_words: 90           # Shared maximum only. Observed mean lengths differ.
+  max_dim_words: 30             # 30 words x 3 dimensions = 90 words
+
+candidate_generator:
+  backend: "api"                # Archived generator used a hosted model with the adapted prompt
+  model_name: ""                # Defaults to TEACHER_MODEL in .env
+  temperature: 0.2
+  max_tokens: 1400
+
+profile_extractor:
+  backend: "api"                # Teacher profile in Pilot; switch to "hf_local" + lora_path for LoRA Extractor
+  model_name: ""                # Defaults to TEACHER_MODEL in .env
+  temperature: 0.0
+  max_tokens: 700
+
+summarizer:
+  backend: "api"
+  model_name: ""
+  temperature: 0.0
+  max_tokens: 300
+
+reranker:
+  backend: "api"                # Supports "api" or "hf_local" (e.g. Qwen/Qwen2.5-3B-Instruct)
+  model_name: ""                # Defaults to RERANK_MODEL in .env
+  temperature: 0.0
+  max_tokens: 350
+
+judge:
+  backend: "api"
+  model_name: ""                # Defaults to JUDGE_MODEL in .env
+  temperature: 0.0
+  max_tokens: 600
+
+rerank_settings:
+  debias_mode: "seeded_shuffle" # "seeded_shuffle" (1x cost, identical order across conditions) or "cyclic_4x"
+  run_all_ablations: true       # Evaluates all 9 conditions (H, Summary, Full Profile, 3 Single-Dim, 3 Leave-One-Out)
+  concurrency: 16

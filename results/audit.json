@@ -1,0 +1,18 @@
+{
+  "n": 360,
+  "n_86": 86,
+  "n_168": 168,
+  "local_counts": {
+    "A": 87,
+    "H": 100,
+    "IB": 100,
+    "M": 97,
+    "SIB": 99
+  },
+  "paired_ranker_clip": 61,
+  "paired_extract_clip": 68,
+  "tie_handling": "any candidate attaining the maximum counts as a hit",
+  "seed": 42,
+  "bootstrap_per_contrast": 5000,
+  "change_of_at_least_030": 19
+}

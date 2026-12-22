@@ -1,0 +1,5 @@
+metric,contrast,mean_delta,lower,upper,wins,ties,losses
+hit,full-summary,0.01944444,-0.025,0.06388889,36,295,29
+hit,B added,0.03148148,0.01203704,0.05,48,288,24
+rubric,full-summary,0.00555556,-0.04166667,0.05,22,321,17
+rubric,B added,0.03055556,0.00740741,0.05462963,36,307,17

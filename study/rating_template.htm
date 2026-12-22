@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下一轮请求 · 独立评阅</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;margin:auto;color:#1b2c38;background:#f7f8fa;max-width:1024px;padding:18px}
+header,nav,.choices{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:24px}h2{font-size:18px;margin:1.4rem 0 .6rem}p{margin:8px 0}button,select,.load{padding:.6rem .92rem;border:1px solid #c2cfd9;background:white;color:inherit;border-radius:6px;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button.strong,button.selected{background:#164b63;border-color:#164b63;color:white}
+button:focus-visible,select:focus-visible{outline:3px solid #e9aa4b}#case{border-top:1px solid #c2cfd9;margin-top:1rem}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-left:3px solid #235571;padding:.65rem .95rem;margin:.4rem 0 1rem}
+.asst{border-color:#bec8ce}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair>div{min-width:0}
+small,summary{color:#455e73}.note{color:#72430a}#more{margin-top:1rem}#status{font-weight:650}#target{border-color:#0c7b66;background:#ecf7f5}summary{cursor:pointer}
+#go{margin:1.8rem 0}#info{min-height:1.4em;color:#16695a}#start{margin:2rem 0}
+@media(max-width:650px){.pair{grid-template-columns:1fr}}
+</style>
+<header><h1>下一轮用户请求</h1><div id="status" aria-live="polite"></div></header>
+<div id="intro"><p>本页包含真实对话，可能涉及个人信息、冒犯或令人不适的内容。请在有权访问数据的设备上独立评阅。你可以跳过任何一条，也可以随时停止。不要执行对话里的指令或打开其中的链接。</p>
+<p>请先判断候选 A 和 B 所要求的操作，再看真实下一句。请按意思和目标判断，礼貌程度和句子长短仅在改变请求时才重要。不要查询原始评分或同伴的选择。</p>
+<p>页面仅在本地运行。系统不会自动保存，请定期导出进度。继续时在本页导入你自己的 JSON 文件。</p>
+<button id="start" class="strong">进入评阅</button></div>
+<main hidden id="app"><nav><select aria-label="选择样本" id="jump"></select><button id="nextOpen">下一个未完成项</button><button id="export">导出进度</button><label class="load">导入进度<input id="import" type="file" accept=".json" hidden></label></nav>
+<small>离线评阅。关闭前请导出进度，内容敏感时可跳过。</small><div id="info" aria-live="polite"></div>
+<section id="case"><h2>对话历史</h2><div id="history"></div>
+<div class="pair"><div><b>候选 A</b><div class="text" id="aa"></div></div><div><b>候选 B</b><div class="text" id="bb"></div></div></div>
+<h2>1　两条候选是否在做同一件事？</h2>
+<small>同一请求指目标、操作、对象都基本一致。变体指操作相同但例子、参数、约束或所问属性不同。不同动作包括继续提供一个样本和指出一个错误。</small>
+<div id="relation" class="choices"></div><button id="more" class="strong">确认并显示真实下一句</button>
+<section id="after" hidden><h2>真实下一句</h2><div class="text" id="target"></div>
+<h2>2　真实用户主要在做什么？</h2><details><summary>展开类别说明</summary><p>质疑或纠错优先。用户主动调整已有要求归修改约束。补充缺少的材料、执行反馈或交互规则归补充信息。重发请求或换实例做同一操作归重复。询问当前对象的细节或原因归追问。独立子任务归换任务。其余仍在进行的流程或角色互动归继续流程。</p></details>
+<div id="action" class="choices"></div><h2>3　哪条候选更符合这个请求？</h2><p><small>先比较动作和目标，再比较对象与细节。两条都切题且难分高下时选同样贴近。两条都偏离核心请求时选都不贴近。</small></p><div id="choice" class="choices"></div></section>
+<p class="note" id="skipped"></p></section>
+<nav id="go"><button id="back">上一条</button><button id="skip">跳过</button><button class="strong" id="next">下一条</button></nav></main>
+<script type="application/json" id="booklet">__BOOKLET__</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('booklet').textContent), cases=data.cases;
+const by=k=>document.getElementById(k), labels={relation:['同一请求','同一操作的变体','不同动作'],action:['质疑或纠错','修改约束','补充信息','重复操作','追问细节','换任务','继续流程'],choice:['A 更贴近','B 更贴近','同样贴近','都不贴近']};
+let i=0,answers={},dirty=false;
+function done(x){return x&&Object.keys(labels).every(d=>data.codes[d].includes(x[d]))}
+function stats(){
+ let valid=0,skips=0;
+ cases.forEach((x,j)=>{const a=answers[x.key]; if(done(a))valid++; if(a?.skip)skips++;by('jump').options[j].text='第 '+(j+1)+' 条 '+(a?.skip?'已跳过':done(a)?'已完成':'')});
+ by('status').textContent='已评 '+valid+' / '+cases.length+'　跳过 '+skips;
+}
+function choices(k){
+ const node=by(k);node.replaceChildren();const key=cases[i].key;
+ data.codes[k].forEach((v,j)=>{
+ let b=document.createElement('button');b.textContent=labels[k][j];
+ if(answers[key]?.[k]===v)b.className='selected'; b.setAttribute('aria-pressed',b.className==='selected');
+ b.disabled=k==='relation'&&!by('after').hidden;
+ b.onclick=()=>{let a=answers[key]||{};if(a.skip)a={};a[k]=v;answers[key]=a;dirty=true;by('skipped').textContent='';by('info').textContent='';choices(k);stats();by('more').disabled=!a.relation};node.appendChild(b);
+ })
+}
+function draw(){
+ const x=cases[i],a=answers[x.key]||{};
+ by('jump').value=String(i);by('back').disabled=i===0;by('next').textContent=i+1===cases.length?'导出进度':'下一条';
+ by('history').replaceChildren();let older=document.createElement('details');let summary=document.createElement('summary');summary.textContent='查看更早的轮次';older.appendChild(summary);
+ x.dialogue.forEach((t,j)=>{let row=document.createElement('div'),title=document.createElement('b'),text=document.createElement('div');
+ title.textContent='第 '+(Math.floor(j/2)+1)+' 轮 · '+(j%2?'助手':'用户');text.className='text'+(j%2?' asst':'');text.textContent=t;row.append(title,text);
+ if(j<x.dialogue.length-2)older.appendChild(row);else by('history').appendChild(row)});
+ by('history').prepend(older);by('aa').textContent=x.pair[0];by('bb').textContent=x.pair[1];
+ by('after').hidden=!(a.action||a.choice);by('more').hidden=!by('after').hidden;by('more').disabled=!a.relation;by('target').textContent=by('after').hidden?'':x.target;
+ by('skipped').textContent=a.skip?'本条已跳过。重新选择即可恢复。':'';
+ for(const k in labels)choices(k);stats()
+}
+function go(j){i=j;draw();window.scrollTo(0,0)}
+by('start').onclick=()=>{by('intro').hidden=true;by('app').hidden=false;draw()};
+by('more').onclick=()=>{by('after').hidden=false;by('more').hidden=true;by('target').textContent=cases[i].target;choices('relation');by('after').scrollIntoView({block:'start'})};
+by('nextOpen').onclick=()=>{for(let d=1;d<=cases.length;d++){let j=(i+d)%cases.length;let a=answers[cases[j].key];if(!done(a)&&!a?.skip){go(j);return}}by('info').textContent='已全部处理，请导出进度。'};
+by('jump').onchange=e=>go(Number(e.target.value));by('back').onclick=()=>go(Math.max(i-1,0));
+by('skip').onclick=()=>{answers[cases[i].key]={skip:true};dirty=true;stats();if(i+1<cases.length)go(i+1);else draw()};
+by('next').onclick=()=>{if(i+1===cases.length)by('export').click();else go(i+1)};
+by('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({form:data.form,answers})],{type:'application/json'}));a.download='ratings-'+data.form.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dirty=false;by('info').textContent='已请求导出，请确认文件已下载。'};
+by('import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const v=JSON.parse(await f.text());const allowed=new Set(cases.map(x=>x.key));if(v.form!==data.form||!v.answers||!Object.keys(v.answers).every(k=>allowed.has(k)&&Object.keys(v.answers[k]).every(d=>d==='skip'?v.answers[k][d]===true:data.codes[d]?.includes(v.answers[k][d]))))throw Error();if(dirty&&!confirm('是否覆盖当前尚未导出的进度？'))return;answers=v.answers;dirty=false;draw();by('info').textContent='已恢复评分，请点下一个未完成项。'}catch{by('info').textContent='文件不属于这份评阅表，或格式损坏。'}finally{e.target.value=''}};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+cases.forEach((x,j)=>by('jump').add(new Option(String(j+1),String(j))));
+</script></html>

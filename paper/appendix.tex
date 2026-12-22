@@ -1,0 +1,118 @@
+\section{Data Construction and Scoring}
+\label{app:data}
+We lowercase the first user message, collapse whitespace and take its first 300 characters as a signature. We exclude matches to 8,761 signatures extracted from the ProUtt-10K supervised data, then remove duplicates within and across the test, development and training pools in that order. The screen can merge different conversations with the same opening and miss paraphrases. It cannot establish user-level disjointness. The development split contains 200 dialogues. Filtering the first 8,000 training records yields a pool of 1,608.
+
+The language screen requires at least 96\% ASCII characters and at least one word from a fixed English list. It rejects a small set of common non-English markers. The rule is applied separately to the concatenated user turns and the target. It can admit English instructions containing material in other languages. The word-overlap check lowercases text and counts runs of English letters or digits, allowing an apostrophe suffix. The exclusion list used in the filtered version appears in the analysis code.
+
+The judge prompt requests a continuous similarity on a 0--1 scale at one decimal place and a separate four-level rubric. The parser retains two decimals. Four of 1,440 scores are 0.95. We keep those values. Rubric scores range from unrelated (0) to a close action and target match (3). On this alternate scale the full-minus-summary difference is $+0.0056$ $[-0.0417,0.0500]$. It comes from the same judge.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Split & $n$ & H & M & SIB & IB\\
+\midrule
+\inputtab{cuts}
+\bottomrule
+\end{tabular}
+\caption{Mean scores by history length and two overlapping diagnostic subsets. The last two rows use outcomes unavailable at prediction time.}
+\label{tab:cuts}
+\end{table}
+
+Table~\ref{tab:cuts} reports the three history strata. \emph{Unique} requires a unique highest-rated item. \emph{Filtered} requires a maximum of at least 0.5 and a score range of at least 0.3. These restrictions depend on the real next utterance. Neither determines the primary sample. Even on the filtered set, the observed difference between IB and M is just 0.0036.
+
+\section{Profile Details}
+\label{app:fields}
+Table~\ref{tab:subsets} reports the full set of descriptions. The extractor can mark a field as having insufficient evidence. The ranker then sees a fixed abstention message with the heading. There are 15 such interaction fields and no other teacher abstentions. Restricting to the 345 cases with all three teacher fields gives mean $d_i(\mathrm{B})=0.0086$. By history length, the corresponding full-sample estimates are 0.0087 for two exchanges, 0.0122 for three or four and 0.0076 for five to eight.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Note & Words & Mean & Hit \%\\
+\midrule
+\inputtab{notes}
+\bottomrule
+\end{tabular}
+\caption{Average displayed note length, selected intent score and hit rate on 360 examples. S, I and B denote style, interaction and background with goals. M is a separate content summary. Field lengths include headings.}
+\label{tab:subsets}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lllrrr@{}}
+\toprule
+Add & From & To & Mean $\Delta$ & $+$ & $-$\\
+\midrule
+\inputtab{parts}
+\bottomrule
+\end{tabular}
+\caption{All nine component comparisons for Equation~\ref{eq:marginal}. The final columns count dialogues with increased or decreased scores. Each row uses the same 360 dialogues.}
+\label{tab:parts}
+\end{table}
+
+The components of each addition are shown in Table~\ref{tab:parts}. The cached evaluation also includes character TF--IDF cosine between each candidate and the reference. It uses word-boundary character 3--5-grams fitted to the four strings and the reference for that dialogue. Replacing the judge score in Equation~\ref{eq:marginal} by this measure gives a mean of $-0.0003$ $[-0.0032,0.0026]$ for B. For I, the corresponding change in surface similarity is $+0.0047$ $[0.0014,0.0081]$, despite its near-zero intent effect. These measures capture different aspects of a prediction.
+
+\section{Reading the Disagreements}
+\label{app:reading}
+We assign one action to the observed request. Challenges include questioning whether an earlier answer followed a restriction. Refinements change the desired output or constraints. Supplying provides missing information. Repetitions can change the instance while preserving the operation. A detail question asks for an attribute or explanation. A switch begins a different task. Continuation covers remaining cases of carrying a process forward. Table~\ref{tab:cases} includes every disagreement even when ratings tie.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Action & $n$ & $+$ & $0$ & $-$ & Net\\
+\midrule
+\inputtab{cases}
+\bottomrule
+\end{tabular}
+\caption{Single exploratory reading of the 93 disagreements. Net sums the full profile score minus the summary score. The rows are selected on system disagreement. They do not estimate action prevalence.}
+\label{tab:cases}
+\end{table}
+
+Independently of this action code, the two candidate requests were coded as near-equivalent (8), variants of a shared operation (57), or different operations (28). The optional review tool randomizes cases and candidate order for each reader, hides scores and source labels, and separates a first judgment of candidate relation from a subsequent judgment against the actual next turn. Its agreement statistic is defined only when paired labels exist and chance agreement is below one.
+
+\paragraph{Lexical sensitivity.}
+On the remaining 639 examples, setting the word-reuse threshold to 0.4 or 0.6 gives gaps of 44.4 and 49.3 percentage points, respectively. Removing common function words and purely numeric tokens yields a 46.9-point gap at 0.5. The primary lexical rule was recorded in the repository after inspection of the pilot. The four-message check was added later.
+
+\section{Local Training and Evaluation}
+\label{app:training}
+The training file contains 598 examples of a system prompt, a compact history and a teacher-generated JSON profile. The archive records one epoch, 35 optimizer updates and a maximum length of 1,344 tokens. Filtering all 598 by length alone retains 457 and cannot reproduce this run. Applying the length threshold to the first 360 records retains 274, with 201 two-exchange, 69 three-exchange and four four-exchange histories.
+
+This reconstruction agrees with the recorded epoch fractions for 80, 160 and 240 examples. Under the seed-42 shuffle, adding one end token per formatted sequence also reproduces the logged cumulative token counts of 92,310, 181,641 and 274,505. We label this subset as reconstructed because the exact training command was unavailable.
+
+We use a 4-bit NF4 base with double quantization and bfloat16 computation. The adapter has 7,372,800 trainable parameters and uses rank 16, scale parameter 32 and dropout 0.05 on query, key, value and output projections. Batch size is one, with eight-step gradient accumulation, paged 8-bit AdamW, ten warmup steps, a cosine schedule and peak learning rate $2\times10^{-4}$. Training uses formatted text without explicit assistant-only masking. At updates 10, 20 and 30 the logged losses are 2.1122, 1.6098 and 1.2524. No update-35 metric is reported.
+
+\balance
+\paragraph{Incomplete cases.}
+Among the first 100 ranking examples, H, M, teacher SIB, teacher IB and adapted SIB yield 100, 97, 99, 100 and 87 local selections. Their intersection contains 86 examples. Missingness may be related to the difficulty of formatting the output. The local extractor cites an out-of-range round in two fields of one of the 87 profiles. A valid round number does not guarantee that the cited text supports a claim.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Input & Available & Lower & Upper\\
+\midrule
+\inputtab{missing}
+\bottomrule
+\end{tabular}
+\caption{Possible means on the first 100 dialogues for the local ranker. Bounds replace each missing choice by the lowest or highest rated candidate for that dialogue. They describe this sample only.}
+\label{tab:missing}
+\end{table}
+
+\paragraph{Worst and best completions.}
+Let $D$ index missing decisions and $V$ be the sum of observed scores. Any completion that selects one of the four candidates per missing case has mean in
+\[
+ \tfrac{1}{100}\left[V+\sum_{i\in D}\min_j y_{ij},\,V+\sum_{i\in D}\max_j y_{ij}\right].
+\]
+Table~\ref{tab:missing} applies these deterministic bounds. The adapted profile can trail or beat history alone. Its difference from the teacher profile, however, lies between $-0.0590$ and $-0.0140$ on this sample. These limits cover missing decisions for fixed candidate scores. Population uncertainty remains.
+
+\paragraph{Context available to the local models.}
+The local ranker caps each user message at 200 words and each assistant message at 80. The corresponding extractor caps are 180 and 60. These rules shorten at least one message in 61 and 68 of the 86 cases, respectively. Local prompts have a further 3,072-token limit.
+
+\paragraph{A controlled follow-up.}
+The code includes a separate, unevaluated protocol. It compares the same base extractor with its adapter off and on. Both use full histories and a common word budget per dialogue. A fixed base ranker scores the next-token alternatives A through D under four cyclic orders. We map the conditional letter probabilities back to candidates and average before selection. An invalid profile triggers a history-only fallback. Reporting the full set and the complete intersection will distinguish failures from changes on valid outputs. No result from that protocol enters the tables above.

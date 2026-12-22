@@ -1,0 +1,16 @@
+{
+  "accumulation": 8,
+  "all_under_limit": 457,
+  "assumed_prefix": 360,
+  "estimated_steps": 35,
+  "exported": 598,
+  "max": 2120,
+  "max_length": 1344,
+  "min": 843,
+  "retained": 274,
+  "retained_turns": {
+    "2": 201,
+    "3": 69,
+    "4": 4
+  }
+}

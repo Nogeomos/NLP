@@ -1,0 +1,7 @@
+field,model,n,in_range,abstained,missing,out_of_range
+S,teacher,360,360,0,0,0
+I,teacher,360,345,15,0,0
+B,teacher,360,360,0,0,0
+S,adapter,87,87,0,0,0
+I,adapter,87,86,0,0,1
+B,adapter,87,86,0,0,1
