@@ -1,0 +1,14 @@
+**/work/
+**/private/
+**/.ruff_cache/
+**/__pycache__/
+*.log
+*.safetensors
+*.pt
+*.part
+.env*
+*.jsonl
+*.zip
+*.bundle
+*.sha256
+.DS_Store
