@@ -5,10 +5,12 @@ import copy
 import hashlib
 import io
 import json
+import sys
+from types import SimpleNamespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from gpu import run
@@ -65,6 +67,77 @@ def metadata():
             for k in ("torch", "peft", "transformers", "accelerate", "safetensors", "bitsandbytes")
         },
     }
+
+
+class QwenLoadTests(unittest.TestCase):
+    """Stand in for CUDA. The fake v5 loader raises on the old implicit kernel defaults."""
+
+    def test_windows_loader_does_not_request_liger(self):
+        torch = SimpleNamespace(
+            cuda=SimpleNamespace(
+                is_available=lambda: True,
+                get_device_name=lambda _: "fixture",
+                is_bf16_supported=lambda: True,
+                mem_get_info=lambda _: (7000 * 1024**2, 8192 * 1024**2),
+            ),
+            bfloat16="bf16",
+        )
+        for version in ("5.26.0", "4.53.3"):
+            with self.subTest(version=version):
+                model = SimpleNamespace(
+                    config=SimpleNamespace(
+                        model_type="qwen2",
+                        num_hidden_layers=36,
+                        _commit_hash="mock-model",
+                        max_position_embeddings=32768,
+                    )
+                )
+
+                def load(name, **kwargs):
+                    if version.startswith("5.") and kwargs.get("use_kernels") is not False:
+                        raise ModuleNotFoundError("No module named 'triton'")
+                    return model
+
+                loader = Mock(side_effect=load)
+                tokenizer = Mock()
+                tokenizer.encode.side_effect = lambda letter, **_: [ord(letter)]
+                transformers = SimpleNamespace(
+                    AutoModelForCausalLM=SimpleNamespace(from_pretrained=loader),
+                    AutoTokenizer=SimpleNamespace(from_pretrained=Mock(return_value=tokenizer)),
+                    BitsAndBytesConfig=Mock(return_value="quantization"),
+                )
+                peft = SimpleNamespace(PeftModel=Mock())
+                modules = {"torch": torch, "transformers": transformers, "peft": peft}
+                with (
+                    patch.dict(sys.modules, modules),
+                    patch.object(run.meta, "version", return_value=version),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    engine = run.Qwen(Path("example"), run.BASE)
+                loader.assert_called_once()
+                options = loader.call_args.kwargs
+                if version.startswith("5."):
+                    self.assertIs(options["use_kernels"], False)
+                    self.assertEqual(options["dtype"], torch.bfloat16)
+                else:
+                    self.assertNotIn("use_kernels", options)
+                    self.assertEqual(options["torch_dtype"], torch.bfloat16)
+                self.assertEqual(options["attn_implementation"], "sdpa")
+                self.assertEqual(options["device_map"], {"": 0})
+                self.assertTrue(options["local_files_only"])
+                self.assertIs(options["trust_remote_code"], False)
+                self.assertEqual(options["quantization_config"], "quantization")
+                self.assertEqual(
+                    transformers.BitsAndBytesConfig.call_args.kwargs["bnb_4bit_quant_type"], "nf4"
+                )
+                peft.PeftModel.from_pretrained.assert_called_once_with(
+                    model,
+                    str(Path("example") / run.ADAPTER),
+                    is_trainable=False,
+                    local_files_only=True,
+                )
+                self.assertEqual(engine.model_id, "mock-model")
+                engine.net.eval.assert_called_once_with()
 
 
 class ControlledTests(unittest.TestCase):

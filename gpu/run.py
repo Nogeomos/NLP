@@ -5,7 +5,6 @@ import contextlib
 import hashlib
 import importlib.metadata as meta
 import json
-import math
 import os
 import platform
 import random
@@ -16,7 +15,6 @@ import time
 import traceback
 import zipfile
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
@@ -212,10 +210,14 @@ class Qwen:
         self.ids=[v[0] for v in ids]
         nf=BitsAndBytesConfig(load_in_4bit=True,bnb_4bit_quant_type='nf4',
             bnb_4bit_use_double_quant=True,bnb_4bit_compute_dtype=self.dtype)
+        # Match the training and v1 inference loaders. Offline mode alone can
+        # still import a cached Liger kernel that depends on Triton on Windows.
+        v5 = int(meta.version("transformers").split(".")[0]) >= 5
+        options = {"dtype": self.dtype, "use_kernels": False} if v5 else {"torch_dtype": self.dtype}
+        print("Loading Qwen with PyTorch SDPA" + (" (use_kernels=False)" if v5 else ""), flush=True)
         net=AutoModelForCausalLM.from_pretrained(name,quantization_config=nf,device_map={'':0},
-                **{('dtype' if int(meta.version('transformers').split('.')[0])>=5 else 'torch_dtype'):self.dtype},
                 local_files_only=True,trust_remote_code=False,
-                attn_implementation='sdpa')
+                attn_implementation='sdpa', **options)
         check(getattr(net.config,'model_type','')=='qwen2' and getattr(net.config,'num_hidden_layers',0)==36,
               'Wrong base model, expected Qwen2.5-3B-Instruct')
         self.net=PeftModel.from_pretrained(net,str(root/ADAPTER),is_trainable=False,local_files_only=True)
@@ -319,6 +321,7 @@ def main():
     check(1<=args.limit<=360,'limit must be in 1..360')
     os.environ.update(HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',HF_HUB_DISABLE_TELEMETRY='1',
                       TOKENIZERS_PARALLELISM='false',WANDB_DISABLED='true')
+    print('NLP31 GPU | Windows fix 1 | offline',flush=True)
     root=choose_root(args.root)
     print('Checking original cached candidates, profiles, summaries, judge and adapter...',flush=True)
     inputs,labels=read_inputs(root)
@@ -352,6 +355,7 @@ def main():
         export(folder,config,finished,labels,args.limit)
         return
     engine=Qwen(root,args.model)
+    print('Qwen and adapter ready.',flush=True)
     config={**identifier,'gpu':engine.gpu,'precision':str(engine.dtype),'revision':engine.model_id}
     if settings.exists():
         check(read(settings)==config,'model revision, GPU, or protocol changed; use a fresh package directory')

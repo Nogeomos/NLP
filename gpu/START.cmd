@@ -4,7 +4,7 @@ cd /d "%~dp0"
 set "ROOT=%CD%"
 for %%D in ("%CD%" "%CD%\.." "%CD%\..\.." "%CD%\..\..\..") do if exist "%%~fD\data\processed\pilot_test.jsonl" set "ROOT=%%~fD"
 if not exist "%ROOT%\data\processed\pilot_test.jsonl" (
-    echo Put the entire extracted folder into your original NLP project next to data and outputs.
+    echo Put the new NLP31_GPU_FIX folder inside your original NLP project next to data and outputs.
     echo Do not run from the zip viewer.
     pause
     exit /b 2

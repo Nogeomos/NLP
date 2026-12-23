@@ -1,6 +1,7 @@
 第 31 组  |  Windows RTX 4060 补实验  |  本地运行
 
-只需解压到原来的 NLP 项目，双击 START.cmd。原始文件、.env、适配器、虚拟环境均不会修改。无需 API 或重训。不要放进压缩包里的虚拟环境残留目录，应使用 Windows 上之前能够跑通 Qwen 的本地项目。
+Windows 修正版 1。模型加载时在 Transformers 5 上显式传入 use_kernels=False，保留 CUDA、4-bit NF4 与 PyTorch SDPA。用于解决加载可选 Liger 内核报 No module named 'triton' 的问题。
+将整个新文件夹解压到原来的 NLP 项目，双击新文件夹中的 START.cmd。启动时应显示 NLP31 GPU | Windows fix 1 | offline。保留旧文件夹即可。原始文件、.env、适配器、虚拟环境均不会修改。无需 API 或重训。不要放进压缩包里的虚拟环境残留目录，应使用 Windows 上之前能够跑通 Qwen 的本地项目。
 
 1. 项目结构
 
@@ -9,7 +10,7 @@ NLP\
   data\processed\pilot_test.jsonl
   outputs\pilot_v1\                       （candidates、judge_evals、profiles、summaries 四个 JSONL）
   checkpoints\profile_extractor_qwen25_3b\final_adapter\
-  NLP31_GPU\
+  NLP31_GPU_FIX\
     START.cmd
     run.py
     extract.txt、input.txt、reference.json
@@ -19,9 +20,9 @@ NLP\
 
 保持电脑接通电源，退出占显存较高的游戏。双击 START.cmd，默认依次处理原 pilot_test 文件的前 100 条，每条两次提取画像，并用同一个关闭适配器的 Qwen 排序。原始数据已做校验。第 2 条和之后每 10 条就会自动保存一个只含数字、样本编号、模型版本和质检状态的结果包，最后显示 DONE。中途 Ctrl+C 退出，之后双击相同命令会从最近完成的步骤继续。
 
-只发回 NLP31_GPU\work\NLP31_results_100.zip。无需发送 work 中的其他文件、模型、.env 或原始对话。若出错，先发最后几行错误，隐去用户名和个人路径即可。不要把这次结果跟旧的 86 条表格直接拼接。
+只发回 NLP31_GPU_FIX\work\NLP31_results_100.zip。无需发送 work 中的其他文件、模型、.env 或原始对话。若出错，先发最后几行错误，隐去用户名和个人路径即可。不要把这次结果跟旧的 86 条表格直接拼接。
 
-3. 可选命令（在解压出来的 NLP31_GPU 文件夹里打开 PowerShell）
+3. 可选命令（在解压出来的 NLP31_GPU_FIX 文件夹里打开 PowerShell）
 
 .\START.cmd --check                    仅校验文件，免 GPU
 .\START.cmd --limit 2                  先做两条 CUDA 试跑

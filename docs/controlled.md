@@ -6,11 +6,11 @@
 
 ## 在 Windows 上运行
 
-1. 直接用单独的 `NLP31_GPU.zip`，或把这里的 `gpu` 文件夹复制到原始 NLP 项目中，和 `data`、`outputs`、`checkpoints`、`.venv` 同级。单独的代码提交包不含原始数据、适配器或基座模型。
+1. 直接用单独的 `NLP31_GPU_FIX.zip`，或把这里的 `gpu` 文件夹复制到原始 NLP 项目中，和 `data`、`outputs`、`checkpoints`、`.venv` 同级。单独的代码提交包不含原始数据、适配器或基座模型。
 2. 进入实验目录，双击 `START.cmd`。前两项完成后会自动打包一次。继续跑到显示 `DONE` 才算本次全部完成。中断后在相同环境重新启动即可续跑。现有代码按输入、配置、程序和模型信息校验缓存。切勿同时启动两个实例。
 3. 返回 `work/NLP31_results_100.zip`。该文件含数值预测、样本编号、质量状态和运行元数据。`work` 的其他文件可能含有模型生成的用户画像，请勿上传整个目录。
 
-首次试跑和故障定位见 [README.txt](../gpu/README.txt)。`--check` 只检查数据和适配器。可先执行 `.\START.cmd --limit 2`，随后双击运行 100 条。不设定完成时间，耗时取决于历史长度和显卡状况。运行环境以已有的 CUDA 版环境为准。脚本强制离线，不会自动安装缺少的包。
+Windows 修正版 1 在 Transformers 5 加载时显式设置 `use_kernels=False`，沿用原项目的设置，同时保留 PyTorch SDPA 和 4 位 NF4。`run.py` 的指纹已更新，应配合本版 `study.returned` 使用。首次试跑和故障定位见 [README.txt](../gpu/README.txt)。`--check` 只检查数据和适配器。可先执行 `.\START.cmd --limit 2`，随后双击运行 100 条。不设定完成时间，耗时取决于历史长度和显卡状况。运行环境以已有的 CUDA 版环境为准。脚本强制离线，不会自动安装缺少的包。
 
 ## 口径
 
