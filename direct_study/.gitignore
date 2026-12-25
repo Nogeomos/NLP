@@ -9,6 +9,7 @@
 .env*
 *.jsonl
 *.zip
+!results/NLP31_direct_360.zip
 *.bundle
 *.sha256
 .DS_Store

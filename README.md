@@ -1,85 +1,73 @@
-# Do User Profiles Help Predict the Next Request?
+# Do User Profiles Help Predict the Next User Request? (Code Repository)
 
-**第 31 组 · NLP 课程论文与复现实验**
+**第 31 组 · 自然语言处理课程项目代码仓库（三阶段实验源码与离线复现）**
 
-Can a profile derived from a dialogue prefix help select one of four forecasts of the next user utterance? This package reproduces the paper's numerical results from archived decisions and scores. The default workflow is offline and uses the Python standard library.
+本仓库包含第 31 组围绕**“从单段对话前缀提取的用户画像（User Profile）能否以及在何种机制下帮助大语言模型预测用户的下一轮真实发言”**开展的全部三阶段实验代码、脱敏数值快照与自动化测试套件。
 
-我们固定历史和四条候选，比较相同排序器在加入用户画像或对话摘要后实际选出的第一项。画像只来自当前会话。论文中的所有结果均可从本仓库的数值记录和分析代码重算。逐例文本、模型权重和账号信息不随包分发。
+## 一键离线复算与验证（零第三方依赖）
 
-## 两条命令复算
-
-进入含本 README 的根目录，离线复算和单元测试支持 Python 3.9 及以上，已在 Python 3.9 与 3.12 验证。重做原始数据核验或显卡实验请用 Python 3.11 及以上。Windows 若使用启动器，可将 `python` 换成 `py -3.12`，macOS 也可使用 `python3`。
+克隆本仓库后，只需 **Python 3.9 及以上标准库**（无需 GPU、无需联网、无需安装 PyTorch 等第三方包），在仓库根目录运行一条命令即可完成三阶段离线数值复算、单元测试与隐私合规审计：
 
 ```bash
-python -m study.reproduce
-python -m unittest discover -s tests -v
+python3 reproduce_all.py
 ```
 
-首条命令在临时目录中重算 26 个统计文件和 10 个 LaTeX 表图片段，逐项与提交版比较。应看到 `PASS`。加上 `--out work/rebuilt` 可以把复算结果保留在新的空目录中。第二条命令覆盖主比较、字段增量、候选轮换、缺失处理、离线评阅和返回包校验。两条命令都不需要 API、CUDA 或任何第三方库。
+该脚本依次执行并校验以下 4 个模块（全部通过会输出 `ALL CHECKS PASSED`）：
+1. **阶段一：固定候选集重排序与提取器对照**（[`fixed_study/`](fixed_study/)）：重算 26 份 CSV/JSON 统计表与 10 个基线表片段，并运行 25 项单元测试。
+2. **阶段二：画像作用阶段解耦（生成 vs. 排序 3×3 交叉实验）**（[`stage_study/`](stage_study/)）：运行 13 项覆盖四轮循环消偏、因果隔离、断点恢复与模型加载接口的单元测试，并校验 Windows 离线 GPU 运行包构建。
+3. **阶段三：直接预测真实下一句（严格配对 QLoRA 与换人行为检验）**（[`direct_study/`](direct_study/)）：校验协议源码 SHA-256 指纹（`code_id`）与 360 段实测脱敏回传包 [`direct_study/results/NLP31_direct_360.zip`](direct_study/results/NLP31_direct_360.zip)，逐字节比对 [`direct_study/results/analysis_complete_360/`](direct_study/results/analysis_complete_360/) 下的 6 份统计文件，并运行单元测试与打包检查。
+4. **全仓隐私与文件卫生审计**：自动扫描所有受控文件，确保不含任何原始对话文本、会话 ID、本机用户路径、API 密钥或模型权重二进制文件。
 
-要编译论文，请在有 TeX Live 和 latexmk 的环境执行以下命令。表图数据已随源文件提交。
+---
 
-```bash
-cd paper
-latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+## 仓库目录结构
+
+```text
+.
+├── reproduce_all.py             # 全仓库一键离线复算、单元测试与隐私审计入口（仅依赖 Python 标准库）
+├── fixed_study/                 # 阶段一：固定 4 候选重排序、画像三维度消融、639 段词汇延续与本地提取器对照
+│   ├── study/                   # 配对 bootstrap 统计、盲评解码、词汇重叠与离线复算模块
+│   ├── original/                # 数据划分、ProUtt 改写候选生成、重排序、评判与画像蒸馏 SFT/LoRA 源码
+│   ├── gpu/                     # 本地 Qwen2.5-3B 提取器受控对照运行脚本
+│   ├── snapshots/ & results/    # 360 段主实验 + 639 段词汇检验的脱敏快照与 26 份统计 CSV/JSON
+│   └── tests/                   # 25 项单元测试
+├── stage_study/                 # 阶段二：画像放在生成端 vs. 排序端（Qwen2.5-3B 4-bit 3×3 交叉实验，100 段）
+│   ├── NLP31_Stage/             # 等词数对齐、四轮循环移位 softmax 平均、五档概率期望评分与分析器
+│   ├── prior_audit.py           # 固定候选集瓶颈与位置效应的先验诊断脚本
+│   ├── release.py               # 11 文件白名单 Windows GPU 运行包构建器
+│   └── tests/                   # 13 项单元测试
+└── direct_study/                # 阶段三：取消四候选瓶颈，严格配对 QLoRA 直接预测真实下一句（360 段）
+    ├── NLP31_Direct/            # 精确等 token 截断、TF-IDF 同层换人配对、词表分块交叉熵与 Rank-8 QLoRA
+    ├── results/                 # RTX 4060 实测脱敏回传包 NLP31_direct_360.zip 及 6 份完整统计产物
+    ├── checks/lengths.json      # 训练集（454 段）与测试集（360 段，14,272 目标 token）长度审计记录
+    ├── release.py               # 11 文件白名单 Windows GPU 运行包构建器
+    └── tests/                   # 12 项单元与合成张量测试（无 PyTorch 环境自动跳过张量项）
 ```
 
-## 读懂实验
+---
 
-1. 取 LMSYS-USP 测试对话的一段历史，截在助手回复之后。每段只取一个切点。按原项目筛选得到 999 段，主实验取其中 360 段。
-2. 生成器只读历史，按改写自 ProUtt 的提示生成四条下一轮用户请求，前两条延续当前话题，后两条探索相关方向。相同的四条候选用于所有条件。
-3. 排序器看历史、候选和该条件允许的补充信息，在看不到真实下一句时选出一个首选项。相同对话在各条件下使用同一展示顺序。
-4. 单独的评判调用读取真实下一句，给四条候选打意图相似度分。评判有自己的打乱顺序。各组查用同一张评分表。历史上生成、排序、摘要、教师画像和评判均记录为 `deepseek-chat`，未留存后台服务的精确版本。
-5. 主要指标为所选项在 0–1 量表上的均分。命中率把选中任一并列最高分候选都记为命中。均分与命中率对错误幅度的处理不同。四项最大值是事后上界。
+## 三阶段实验脉络与核心结果
 
-| 360 段对话 | 均分 | 命中最高分 |
-|---|---:|---:|
-| 直接选生成的第一条 | 0.4175 | 220 |
-| 只看历史 H | 0.4179 | 217 |
-| 加内容摘要 M | 0.4269 | 227 |
-| 加完整画像 SIB | 0.4258 | 234 |
+本研究基于 [LMSYS-USP](https://huggingface.co/datasets/wangkevin02/LMSYS-USP) 测试集前缀（每段会话仅取一个助手回复后的预测切点），提取三维度单会话用户画像（`S` 表达风格、`I` 交互偏好、`B` 背景与当前目标）及普通任务摘要（`M`），逐步检验三个递进问题：
 
-完整画像减摘要的平均分差为 **−0.0011**，95% 配对 bootstrap 区间为 **[−0.0139, 0.0108]**。有 267 段选择相同，改选的 93 段里，画像组得分更高 38 次、同分 24 次、更低 31 次。累计得分变化为 +7.2 和 −7.6。将净变化除以全部 360 段，得到主比较。区间跨零，不能断言任一组占优或两组等效。
+| 阶段 | 实验设计 | 核心对比与实测指标（95% 配对 Bootstrap CI） | 核心结论 |
+|---|---|---|---|
+| **阶段一**<br>[`fixed_study/`](fixed_study/) | 固定仅由历史生成的 4 条候选（2 延续 + 2 探索），对比重排序输入（360 段） | `P` (0.4258) vs. `M` (0.4269)：**−0.0011** `[−0.0139, +0.0108]`；加入 `B` 字段平均 **+0.0099** `[+0.0035, +0.0165]` | 189/360 段候选池最高分 `< 0.50`；上游候选生成瓶颈限制了后置排序器的提升上限 |
+| **阶段二**<br>[`stage_study/`](stage_study/) | 本地冻结 `Qwen2.5-3B-Instruct` 3×3 生成×排序交叉实验，等词数预算 + 4 轮循环消偏（100 段） | `PH` (0.5268) vs. `HP` (0.5055)：**+0.0214** `[−0.0394, +0.0819]`；`P` 生成池比 `M` 多出 **+0.31** 条不重复候选 `[+0.12, +0.49]`；`2M+2P` 混合池上限达 **0.6438**（比 `4P` 高 **+0.0417**） | 画像前移至生成端减少了重复候选，但控制去重条数后与等长摘要无显著差距（`−0.0011`） |
+| **阶段三**<br>[`direct_study/`](direct_study/) | 取消候选池，用相同初始权重与样本顺序配对训练历史 QLoRA (`H`) 与画像 QLoRA (`P`)，直接计算真实下一句条件交叉熵 NLL 与单句生成意图（360 段） | 冻结 `FM` vs. `FH`：**+0.0748**，`FP` vs. `FH`：**−0.1070**；微调后 NLL `PP` (2.4186) vs. `HH` (2.4020)：**−0.0166** `[−0.0271, −0.0057]`（训练×输入交互项 **+0.0165**）；换人检验 `PA` vs. `PX`：**+0.0018** `[−0.0043, +0.0076]`；100 段单句意图 **`PP` (0.5006) vs. `HH` (0.4482)**（**+0.0524** `[+0.0057, +0.0978]`） | 单会话画像未降低逐 token 交叉熵，换人检验亦排除个体风格效应；画像微调在贪心生成时能锚定任务目标、避免历史微调的意图退化 |
 
-S 为表达风格，I 为交互偏好，B 为背景与目标，包含当前任务、约束和知识背景。七个非空画像组合共用同一排序指令。考察 B 时，取 S 到 SB、I 到 IB、SI 到 SIB 三次分差，在每个对话内先求平均。对 360 个平均差重抽样，得到 +0.0099。该结果属于事后分析，不能解释为个性化相对摘要的增益。H、M 和画像组的具体指令不同。M 与 SIB 的共同词数上限为 90，实际均长分别为 74.3 和 55.0 词。
+> 注：三阶段采用不同的预测器或评分标尺，所有统计推断均严格在**同一阶段内部按对话配对**计算。
 
-## 文件索引
+---
 
-| 路径 | 内容 |
-|---|---|
-| [paper/main.tex](paper/main.tex)、[附录](paper/appendix.tex) | 英文 ACL 格式正文、方法、局限、伦理说明和补充分析 |
-| [snapshots](snapshots)、[数据字典](docs/data.md) | 无对话原文的决策、评分、词汇统计、训练长度、元数据和探索性编码 |
-| [study/analyze.py](study/analyze.py) | 配对比较、按对话重抽样、字段分析、次要指标和缺失界限 |
-| [study/language.py](study/language.py)、[study/wording.py](study/wording.py) | 词袋 Dice 基线、用词延续、词汇与意图评分的差异 |
-| [study/tables.py](study/tables.py)、[study/reproduce.py](study/reproduce.py) | 从结果重建论文表图，复核提交文件 |
-| [results](results) | 可直接查看的 CSV 表与核对信息 |
-| [original](original/README.md) | 期中后项目的清理版，包含数据构造、原提示、解析、候选生成、排序、评判与画像微调 |
-| [gpu](gpu/README.txt)、[补实验说明](docs/controlled.md) | Windows 本地原版与 QLoRA 画像提取对照，单独运行 |
-| [study/returned.py](study/returned.py) | 校验显卡结果 ZIP，回查原始评分并计算配对差 |
-| [评阅说明](docs/coding.md)、[study/blind.py](study/blind.py) | 可选的两名独立评阅者表单及一致性统计 |
-| [词汇检验记录](docs/continuity_protocol.md) | 查看主实验后、统计剩余 639 段的用词延续前所写的规则 |
+## 在持有授权原始数据与 CUDA 显卡的环境中重跑 GPU 实验
 
-## 表格和结论怎么对应
+为遵守上游 LMSYS 数据集访问协议与隐私规范，本仓库**不包含**原始用户对话文本、会话 ID、API 密钥或模型权重文件。各阶段均通过 `reference.json` 中的 SHA-256 指纹与本地授权原始数据安全绑定：
+- **阶段一 API / 本地微调流水线**：见 [`fixed_study/original/README.md`](fixed_study/original/README.md) 与 [`fixed_study/docs/data.md`](fixed_study/docs/data.md)。
+- **阶段二 3×3 离线 GPU 推理包**：在 `stage_study/` 下运行 `python3 release.py` 生成 `NLP31_Stage.zip`，按 [`stage_study/README.md`](stage_study/README.md) 解压至本地数据目录双击 `START.cmd` 运行。
+- **阶段三配对 QLoRA 训练与 NLL 评测包**：在 `direct_study/` 下运行 `python3 release.py` 生成 `NLP31_Direct.zip`，按 [`direct_study/README.md`](direct_study/README.md) 解压至本地数据目录双击 `START.cmd` 运行。
 
-| 内容 | `results/` 下的文件 |
-|---|---|
-| 主比较、置信区间、并列与候选上界 | `scores.csv`、`paired_differences.csv`、`secondary.csv`、`coverage.csv` |
-| 93 次改选和典型案例 | `movement.csv`、`differences_histogram.csv`、`reading.csv` |
-| 字段的三次配对增量、等字段数替换 | `fields.csv`、`field_components.csv`、`field_sensitivity.csv`、`swaps.csv` |
-| 指令长度、引用轮次检查、词汇重叠 | `lengths.csv`、`checks.csv`、`wording.csv`、`surface_checks.csv` |
-| 生成槽位、展示位置与组间切换 | `position.csv`、`switches.csv`、`slot_groups.csv` |
-| 639 段用词延续、四次不同发言的检查 | `recurrence.csv`、`separated.csv`、`continuity_deltas.csv`、`lexical.csv` |
-| 本地模型、缺失和训练核验 | `paired_86.csv`、`missing_bounds.csv`、`legacy_log.csv`、`audit.json` |
+## 许可与致谢
 
-## 能够复现到哪一步
-
-- **随包可复现**　预测已固定时的统计、对照、所有表图和训练日志相关计算。输入数值快照含单次模型评判分，95% 区间只反映固定预测和评分条件下的对话抽样差异。
-- **需要原始项目**　独立重做数据筛选、抽取新快照、核分词长度、生成评阅页面和补跑显卡实验。命令见[数据说明](docs/data.md)。原始项目中的会话和评阅网页应仅留给获得数据访问权限的人。
-- **无法逐字重放**　原云端服务版本和训练启动命令未完整存档。274 条训练子集由长度限制、优化步数及日志反推。新生成结果须独立报告。仓库不声称复现了 ProUtt 的训练检查点或 USP 的整套训练过程。
-- **另行检验**　已有的 QLoRA 训练目标是历史到画像。对照所需的原版 Qwen 提取器在旧实验中缺失。`gpu/` 实验未计入论文，不能用旧表中的 44.2% 代表微调收益。那是同一批 86 条上教师画像和本地排序器的命中率。
-
-## 资料与使用范围
-
-数据来自 [LMSYS-USP](https://huggingface.co/datasets/wangkevin02/LMSYS-USP)，相关论文为 [USP](https://aclanthology.org/2025.acl-long.1025/)。生成提示改写自 [ProUtt](https://github.com/jqwangai/ProUtt)，相关工作见[论文](https://arxiv.org/abs/2601.09713)。仓库保留 [ProUtt 许可文本](original/ProUtt-LICENSE.txt)。排版使用 [ACL 官方模板](https://github.com/acl-org/acl-style-files)。其他引文见 [refs.bib](paper/refs.bib)。
-
-本材料供课程评阅与复核。涉及第三方数据、模板、模型或代码的部分遵守各自的访问要求与许可。本组使用 AI 工具辅助代码复核、探索性阅读和写作，尚无独立人工标注结果。
+- 数据来源：[LMSYS-USP](https://huggingface.co/datasets/wangkevin02/LMSYS-USP)（[Wang et al., ACL 2025](https://aclanthology.org/2025.acl-long.1025/)）。
+- 阶段一候选生成提示词改写自 [ProUtt](https://github.com/jqwangai/ProUtt)（Apache License 2.0，许可证保留于 [`fixed_study/original/ProUtt-LICENSE.txt`](fixed_study/original/ProUtt-LICENSE.txt)）。

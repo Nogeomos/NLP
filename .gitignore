@@ -1,4 +1,4 @@
-# Raw data, credentials, user-specific paths, private task state
+# Raw dialogue transcripts, credentials, user-specific paths, checkpoints, and scratch state
 .env
 .env.*
 !.env.example
@@ -7,37 +7,46 @@
 *.env.local
 .venv/
 *.pyc
-__pycache__/
-.pytest_cache/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
 .DS_Store
+**/.DS_Store
+
+# Private local data and runtime working folders
+private/
+**/private/
 data/
 outputs/
 work/
-private/
+**/work/
+build/
+**/build/
 checkpoints/
+
+# Model weights and temporary artifacts
 *.safetensors
 *.pt
 *.bin
 *.pth
-*.log
-*.aux
-*.bbl
-*.blg
-*.toc
-*.out
-*.fls
-*.fdb_latexmk
-*.synctex*
-*.pdf
-*.zip
 *.tmp
 *.part
 *.bak
 *.lock
-*.html
-*.jsonl
-!snapshots/*.jsonl
-.ruff_cache/
+
+# Archives, bundles, PDFs, and offline HTML rating forms (except allowlisted numerical archive)
+*.pdf
+*.zip
+!direct_study/results/NLP31_direct_360.zip
 *.bundle
+*.sha256
+*.html
 ratings*.json
 organizer-only.json
+review_local.html
+review_scores*.json
+review_progress*.json
+
+# Allowlisted text-free numerical JSONL snapshots only
+*.jsonl
+!fixed_study/snapshots/*.jsonl
